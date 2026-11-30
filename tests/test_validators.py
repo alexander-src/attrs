@@ -469,6 +469,63 @@ class TestIn_:
         attr.asdict(i, filter=attr.filters.include(lambda val: True))
         attr.asdict(i, filter=attr.filters.exclude(lambda val: True))
 
+    @pytest.mark.parametrize("options", [{1, 2, 3}, {1: "a", 2: "b", 3: "c"}])
+    def test_set_and_dict_use_frozenset(self, options):
+        """
+        `set` and `dict` options are stored as a `frozenset` for O(1) lookup
+        while preserving hashability, `repr`, and error messages.
+        """
+        v = in_(options)
+        a = simple_attr("test")
+
+        assert isinstance(v.options, frozenset)
+        assert isinstance(hash(v), int)
+        assert repr(v) == f"<in_ validator with options {options!r}>"
+
+        v(None, a, 2)
+
+        with pytest.raises(ValueError) as e:
+            v(None, a, 99)
+
+        assert (
+            f"'test' must be in {options!r} (got 99)",
+            a,
+            options,
+            99,
+        ) == e.value.args
+
+    @pytest.mark.parametrize("options", [{1, 2}, {"a": 1, "b": 2}])
+    def test_unhashable_value_with_frozenset_options(self, options):
+        """
+        Passing an unhashable value against `set`/`dict` options raises
+        `ValueError` rather than `TypeError`.
+        """
+        v = in_(options)
+        a = simple_attr("test")
+
+        with pytest.raises(ValueError) as e:
+            v(None, a, [])
+
+        assert (
+            f"'test' must be in {options!r} (got [])",
+            a,
+            options,
+            [],
+        ) == e.value.args
+
+    def test_list_with_unhashable_elements(self):
+        """
+        `list` options stay as `tuple` so unhashable elements keep working.
+        """
+        options = [[1, 2], [3, 4]]
+        v = in_(options)
+        a = simple_attr("test")
+
+        assert isinstance(v.options, tuple)
+        v(None, a, [1, 2])
+        with pytest.raises(ValueError):
+            v(None, a, [5, 6])
+
 
 @pytest.fixture(
     name="member_validator",

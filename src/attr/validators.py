@@ -265,8 +265,8 @@ def in_(options):
     The check is performed using ``value in options``, so *options* has to
     support that operation.
 
-    To keep the validator hashable, dicts, lists, and sets are transparently
-    transformed into a `tuple`.
+    To keep the validator hashable, dicts and sets are transparently
+    transformed into a `frozenset`, and lists into a `tuple`.
 
     Args:
         options: Allowed options.
@@ -286,7 +286,9 @@ def in_(options):
        tuple to keep the validator hashable.
     """
     repr_options = options
-    if isinstance(options, (list, dict, set)):
+    if isinstance(options, (dict, set)):
+        options = frozenset(options)
+    elif isinstance(options, list):
         options = tuple(options)
 
     return _InValidator(options, repr_options)
